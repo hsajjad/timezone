@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Time Zone Converter</title>
-<meta name="claude:search" content="A world time converter. Each city is a block you can drag to reorder, rename to another city, or edit the time and date of; every other city updates to match. Each block shows a 24-hour day-and-night ribbon and how many places are inside working hours. Similar to a world clock or meeting planner.">
+<meta name="claude:search" content="A world time converter that always shows your own local time on top. Each city is a block you can drag to reorder, rename to another city, or edit the time and date of; every other city updates to match. Each block shows a 24-hour day-and-night ribbon and how many places are inside working hours. Similar to a world clock or meeting planner.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
@@ -36,6 +36,10 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--pink);outline-o
 .key i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:5px;border:1px solid var(--line)}
 .rows{display:grid;gap:8px}
 .row{display:grid;grid-template-columns:28px minmax(150px,230px) 150px minmax(0,1fr) 36px;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px 10px 6px}
+.me{margin-bottom:8px}
+.sp{width:28px}
+.city b{display:block;font:600 17px/1.2 "Space Grotesk",sans-serif;padding:4px 0 2px}
+.tag{color:var(--pink);font-weight:600}
 .row.base{border-color:var(--pink);box-shadow:inset 4px 0 0 var(--pink)}
 .row.ghost{opacity:.35}
 .row.drag{box-shadow:0 8px 24px rgba(6,34,46,.25)}
@@ -82,7 +86,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--pink);outline-o
     </div>
   </div>
 
-  <div class="rows" id="rows"></div>
+  <div id="blocks"><div class="rows me" id="me"></div>
+  <div class="rows" id="rows"></div></div>
 
   <form class="add" id="addF">
     <input id="addIn" list="zl" placeholder="Add a city or country, e.g. Tokyo, Brazil, Dubai" autocomplete="off" aria-label="Add city">
@@ -91,25 +96,30 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--pink);outline-o
     <button type="button" id="reset">Reset list</button>
   </form>
   <div class="err" id="err"></div>
-  <p class="note">Times follow each place’s daylight-saving rules for the chosen date. The block you last edited (pink edge) is the reference for hour differences.</p>
+  <p class="note">The top block is always your own local time. Times follow each place’s daylight-saving rules for the chosen date; the block you last edited (pink edge) is the reference for hour differences. <span id="count"></span></p>
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
 <script>
 {
-const C=[["New York","United States","America/New_York"],["Los Angeles","United States","America/Los_Angeles"],["Chicago","United States","America/Chicago"],["Denver","United States","America/Denver"],["Phoenix","United States","America/Phoenix"],["Anchorage","United States","America/Anchorage"],["Honolulu","United States","Pacific/Honolulu"],["Toronto","Canada","America/Toronto"],["Vancouver","Canada","America/Vancouver"],["Halifax","Canada","America/Halifax"],["Mexico City","Mexico","America/Mexico_City"],["Bogotá","Colombia","America/Bogota"],["Lima","Peru","America/Lima"],["Santiago","Chile","America/Santiago"],["Buenos Aires","Argentina","America/Argentina/Buenos_Aires"],["São Paulo","Brazil","America/Sao_Paulo"],["Caracas","Venezuela","America/Caracas"],["London","United Kingdom","Europe/London"],["Dublin","Ireland","Europe/Dublin"],["Lisbon","Portugal","Europe/Lisbon"],["Paris","France","Europe/Paris"],["Berlin","Germany","Europe/Berlin"],["Madrid","Spain","Europe/Madrid"],["Rome","Italy","Europe/Rome"],["Amsterdam","Netherlands","Europe/Amsterdam"],["Zurich","Switzerland","Europe/Zurich"],["Stockholm","Sweden","Europe/Stockholm"],["Warsaw","Poland","Europe/Warsaw"],["Athens","Greece","Europe/Athens"],["Istanbul","Türkiye","Europe/Istanbul"],["Moscow","Russia","Europe/Moscow"],["Kyiv","Ukraine","Europe/Kyiv"],["Cairo","Egypt","Africa/Cairo"],["Lagos","Nigeria","Africa/Lagos"],["Nairobi","Kenya","Africa/Nairobi"],["Johannesburg","South Africa","Africa/Johannesburg"],["Casablanca","Morocco","Africa/Casablanca"],["Dubai","United Arab Emirates","Asia/Dubai"],["Riyadh","Saudi Arabia","Asia/Riyadh"],["Doha","Qatar","Asia/Qatar"],["Tehran","Iran","Asia/Tehran"],["Karachi","Pakistan","Asia/Karachi"],["Lahore","Pakistan","Asia/Karachi"],["Kabul","Afghanistan","Asia/Kabul"],["Delhi","India","Asia/Kolkata"],["Mumbai","India","Asia/Kolkata"],["Kathmandu","Nepal","Asia/Kathmandu"],["Dhaka","Bangladesh","Asia/Dhaka"],["Colombo","Sri Lanka","Asia/Colombo"],["Bangkok","Thailand","Asia/Bangkok"],["Jakarta","Indonesia","Asia/Jakarta"],["Singapore","Singapore","Asia/Singapore"],["Kuala Lumpur","Malaysia","Asia/Kuala_Lumpur"],["Manila","Philippines","Asia/Manila"],["Hong Kong","China","Asia/Hong_Kong"],["Beijing","China","Asia/Shanghai"],["Shanghai","China","Asia/Shanghai"],["Taipei","Taiwan","Asia/Taipei"],["Seoul","South Korea","Asia/Seoul"],["Tokyo","Japan","Asia/Tokyo"],["Perth","Australia","Australia/Perth"],["Adelaide","Australia","Australia/Adelaide"],["Sydney","Australia","Australia/Sydney"],["Melbourne","Australia","Australia/Melbourne"],["Brisbane","Australia","Australia/Brisbane"],["Auckland","New Zealand","Pacific/Auckland"],["UTC","Coordinated Universal Time","UTC"]];
+const C=[["New York","United States","America/New_York"],["Los Angeles","United States","America/Los_Angeles"],["Chicago","United States","America/Chicago"],["Denver","United States","America/Denver"],["Phoenix","United States","America/Phoenix"],["Anchorage","United States","America/Anchorage"],["Honolulu","United States","Pacific/Honolulu"],["Toronto","Canada","America/Toronto"],["Vancouver","Canada","America/Vancouver"],["Halifax","Canada","America/Halifax"],["Calgary","Canada","America/Edmonton"],["Edmonton","Canada","America/Edmonton"],["Winnipeg","Canada","America/Winnipeg"],["Regina","Canada","America/Regina"],["Montreal","Canada","America/Toronto"],["Ottawa","Canada","America/Toronto"],["Quebec City","Canada","America/Toronto"],["St. John's","Canada","America/St_Johns"],["Victoria","Canada","America/Vancouver"],["San Francisco","United States","America/Los_Angeles"],["Seattle","United States","America/Los_Angeles"],["Las Vegas","United States","America/Los_Angeles"],["Dallas","United States","America/Chicago"],["Houston","United States","America/Chicago"],["Austin","United States","America/Chicago"],["Atlanta","United States","America/New_York"],["Boston","United States","America/New_York"],["Miami","United States","America/New_York"],["Washington DC","United States","America/New_York"],["Philadelphia","United States","America/New_York"],["Salt Lake City","United States","America/Denver"],["Islamabad","Pakistan","Asia/Karachi"],["Bangalore","India","Asia/Kolkata"],["Chennai","India","Asia/Kolkata"],["Kolkata","India","Asia/Kolkata"],["Hyderabad","India","Asia/Kolkata"],["Abu Dhabi","United Arab Emirates","Asia/Dubai"],["Jeddah","Saudi Arabia","Asia/Riyadh"],["Kuwait City","Kuwait","Asia/Kuwait"],["Muscat","Oman","Asia/Muscat"],["Manchester","United Kingdom","Europe/London"],["Edinburgh","United Kingdom","Europe/London"],["Barcelona","Spain","Europe/Madrid"],["Milan","Italy","Europe/Rome"],["Munich","Germany","Europe/Berlin"],["Frankfurt","Germany","Europe/Berlin"],["Brussels","Belgium","Europe/Brussels"],["Vienna","Austria","Europe/Vienna"],["Prague","Czechia","Europe/Prague"],["Copenhagen","Denmark","Europe/Copenhagen"],["Oslo","Norway","Europe/Oslo"],["Helsinki","Finland","Europe/Helsinki"],["Osaka","Japan","Asia/Tokyo"],["Ho Chi Minh City","Vietnam","Asia/Ho_Chi_Minh"],["Hanoi","Vietnam","Asia/Bangkok"],["Wellington","New Zealand","Pacific/Auckland"],["Rio de Janeiro","Brazil","America/Sao_Paulo"],["Accra","Ghana","Africa/Accra"],["Addis Ababa","Ethiopia","Africa/Addis_Ababa"],["Mexico City","Mexico","America/Mexico_City"],["Bogotá","Colombia","America/Bogota"],["Lima","Peru","America/Lima"],["Santiago","Chile","America/Santiago"],["Buenos Aires","Argentina","America/Argentina/Buenos_Aires"],["São Paulo","Brazil","America/Sao_Paulo"],["Caracas","Venezuela","America/Caracas"],["London","United Kingdom","Europe/London"],["Dublin","Ireland","Europe/Dublin"],["Lisbon","Portugal","Europe/Lisbon"],["Paris","France","Europe/Paris"],["Berlin","Germany","Europe/Berlin"],["Madrid","Spain","Europe/Madrid"],["Rome","Italy","Europe/Rome"],["Amsterdam","Netherlands","Europe/Amsterdam"],["Zurich","Switzerland","Europe/Zurich"],["Stockholm","Sweden","Europe/Stockholm"],["Warsaw","Poland","Europe/Warsaw"],["Athens","Greece","Europe/Athens"],["Istanbul","Türkiye","Europe/Istanbul"],["Moscow","Russia","Europe/Moscow"],["Kyiv","Ukraine","Europe/Kyiv"],["Cairo","Egypt","Africa/Cairo"],["Lagos","Nigeria","Africa/Lagos"],["Nairobi","Kenya","Africa/Nairobi"],["Johannesburg","South Africa","Africa/Johannesburg"],["Casablanca","Morocco","Africa/Casablanca"],["Dubai","United Arab Emirates","Asia/Dubai"],["Riyadh","Saudi Arabia","Asia/Riyadh"],["Doha","Qatar","Asia/Qatar"],["Tehran","Iran","Asia/Tehran"],["Karachi","Pakistan","Asia/Karachi"],["Lahore","Pakistan","Asia/Karachi"],["Kabul","Afghanistan","Asia/Kabul"],["Delhi","India","Asia/Kolkata"],["Mumbai","India","Asia/Kolkata"],["Kathmandu","Nepal","Asia/Kathmandu"],["Dhaka","Bangladesh","Asia/Dhaka"],["Colombo","Sri Lanka","Asia/Colombo"],["Bangkok","Thailand","Asia/Bangkok"],["Jakarta","Indonesia","Asia/Jakarta"],["Singapore","Singapore","Asia/Singapore"],["Kuala Lumpur","Malaysia","Asia/Kuala_Lumpur"],["Manila","Philippines","Asia/Manila"],["Hong Kong","China","Asia/Hong_Kong"],["Beijing","China","Asia/Shanghai"],["Shanghai","China","Asia/Shanghai"],["Taipei","Taiwan","Asia/Taipei"],["Seoul","South Korea","Asia/Seoul"],["Tokyo","Japan","Asia/Tokyo"],["Perth","Australia","Australia/Perth"],["Adelaide","Australia","Australia/Adelaide"],["Sydney","Australia","Australia/Sydney"],["Melbourne","Australia","Australia/Melbourne"],["Brisbane","Australia","Australia/Brisbane"],["Auckland","New Zealand","Pacific/Auckland"],["UTC","Coordinated Universal Time","UTC"]];
 const key=c=>c[0]+", "+c[1];
 let all=C.slice();
-try{const seen=new Set(C.map(c=>c[2]));for(const z of Intl.supportedValuesOf('timeZone')){if(!seen.has(z)){const p=z.split('/');all.push([p[p.length-1].replace(/_/g,' '),p[0],z]);}}}catch(e){}
-const DEF=["New York, United States","London, United Kingdom","Dubai, United Arab Emirates","Karachi, Pakistan","Delhi, India","Tokyo, Japan","Sydney, Australia"];
+const LZ=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'}catch(e){return 'UTC'}})();
+let meC=C.find(c=>c[2]===LZ);
+if(!meC){const p=LZ.split('/');meC=[p[p.length-1].replace(/_/g,' '),'Your time zone',LZ];all.push(meC);}
+const ME=key(meC);
+const addZones=()=>{try{const seen=new Set(all.map(c=>c[2]));for(const z of Intl.supportedValuesOf('timeZone')){if(!seen.has(z)){const p=z.split('/');all.push([p[p.length-1].replace(/_/g,' '),p[0],z]);}}}catch(e){}};
+const DEF=["New York, United States","London, United Kingdom","Dubai, United Arab Emirates","Karachi, Pakistan","Delhi, India","Tokyo, Japan","Sydney, Australia"].filter(k=>k!==ME);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const find=k=>all.find(c=>key(c)===k);
-const match=s=>{const v=s.trim().toLowerCase();if(!v)return null;return all.find(c=>key(c).toLowerCase()===v)||all.find(c=>c[0].toLowerCase()===v)||all.find(c=>c[1].toLowerCase()===v)||all.find(c=>key(c).toLowerCase().includes(v))||all.find(c=>c[2].toLowerCase().includes(v))};
-let list=DEF.slice(),base=DEF[0],ts=Date.now();
-try{const s=JSON.parse(localStorage.getItem('tzc')||'null');if(s&&Array.isArray(s.list)&&s.list.length){list=s.list.filter(find);if(find(s.base))base=s.base;}}catch(e){}
-if(!list.length)list=DEF.slice();if(!list.includes(base))base=list[0];
-const save=()=>{try{localStorage.setItem('tzc',JSON.stringify({list,base}))}catch(e){}};
+const lc=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const match=s=>{const v=lc(s.trim());if(!v)return null;return all.find(c=>lc(key(c))===v)||all.find(c=>lc(c[0])===v)||all.find(c=>lc(c[1])===v)||all.find(c=>lc(c[0]).startsWith(v))||all.find(c=>lc(key(c)).includes(v))||all.find(c=>c[2].toLowerCase().includes(v))};
+let list=DEF.slice(),base=ME,ts=Date.now();
+try{const s=JSON.parse(localStorage.getItem('tzc2')||'null');if(s&&Array.isArray(s.list)){for(const t of s.list){if(Array.isArray(t)&&t.length===3&&!find(key(t)))all.push(t.map(String));}list=s.list.map(t=>key(t)).filter(k=>k!==ME&&find(k));}}catch(e){}
+addZones();
+const save=()=>{try{localStorage.setItem('tzc2',JSON.stringify({list:list.map(find)}))}catch(e){}};
 const fmtCache={};
 const parts=(z,t)=>{const f=fmtCache[z]||(fmtCache[z]=new Intl.DateTimeFormat('en-US',{timeZone:z,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',weekday:'short'}));const o={};for(const p of f.formatToParts(t))o[p.type]=p.value;return{y:+o.year,mo:+o.month,d:+o.day,h:+o.hour%24,mi:+o.minute,wd:o.weekday}};
 const off=(z,t)=>{const p=parts(z,t);return Date.UTC(p.y,p.mo-1,p.d,p.h,p.mi)-Math.floor(t/60000)*60000};
@@ -121,44 +131,51 @@ const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','De
 const cls=h=>h<6||h>=22?'n':h<9||h>=18?'d':h<17?'w':'y';
 const dayN=p=>Date.UTC(p.y,p.mo-1,p.d)/864e5;
 const grip='<svg viewBox="0 0 12 20"><circle cx="3" cy="4" r="1.6"/><circle cx="9" cy="4" r="1.6"/><circle cx="3" cy="10" r="1.6"/><circle cx="9" cy="10" r="1.6"/><circle cx="3" cy="16" r="1.6"/><circle cx="9" cy="16" r="1.6"/></svg>';
-
+let work=0;
+function rowHTML(k,pinned,bp,bo){
+  const c=find(k),z=c[2],p=parts(z,ts),o=off(z,ts),dd=dayN(p)-dayN(bp),diff=(o-bo)/60000;
+  if(p.h>=9&&p.h<17)work++;
+  const dh=k===base?'reference':diff===0?'same time':(diff>0?'+':'−')+(Math.abs(diff)/60)+' h';
+  const shift=p.mi?-p.mi:0;
+  let cells='';
+  for(let j=-11;j<=12;j++){const q=parts(z,ts+j*36e5+shift*6e4);const lab=q.h===0?`<span class="lb">${MON[q.mo-1]}</span><small>${q.d}</small>`:`<span class="hr">${q.h%12||12}</span><small>${q.h<12?'am':'pm'}</small>`;cells+=`<div class="c ${cls(q.h)}${q.h===0?' mid':''}" data-j="${j}" data-s="${shift}" title="${esc(h12(q.h,q.mi))}">${lab}</div>`}
+  const pos=((11+(p.mi/60))/24*100).toFixed(3);
+  const name=pinned?`<b>${esc(c[0])}</b><small><span class="tag">Your time</span> · ${offStr(o/60000)}</small>`:`<input class="ed cn" list="zl" value="${esc(c[0])}" aria-label="City" title="Type to change city"><small>${esc(c[1])} · ${offStr(o/60000)}</small>`;
+  return `<div class="row${k===base?' base':''}${pinned?' pin':''}" data-k="${esc(k)}">
+    ${pinned?'<div class="sp"></div>':`<div class="h" title="Drag to reorder" aria-label="Drag to reorder">${grip}</div>`}
+    <div class="city">${name}</div>
+    <div class="tm"><input class="ed tin" type="time" value="${pad(p.h)}:${pad(p.mi)}" aria-label="Time in ${esc(c[0])}"><input class="ed din" type="date" value="${p.y}-${pad(p.mo)}-${pad(p.d)}" aria-label="Date in ${esc(c[0])}"><small>${p.wd}${dd?` <em>${dd>0?'+1 day':'−1 day'}</em>`:''} · ${dh}</small></div>
+    <div class="rib">${cells}<div class="now" style="left:${pos}%"></div></div>
+    ${pinned?'<div></div>':`<button class="x" type="button" data-x="1" aria-label="Remove ${esc(c[0])}">×</button>`}</div>`;
+}
 function render(){
+  if(base!==ME&&!list.includes(base))base=ME;
   const bz=find(base)[2],bp=parts(bz,ts),bo=off(bz,ts);
-  let work=0;
-  $('rows').innerHTML=list.map(k=>{
-    const c=find(k),z=c[2],p=parts(z,ts),o=off(z,ts),dd=dayN(p)-dayN(bp),diff=(o-bo)/60000;
-    if(p.h>=9&&p.h<17)work++;
-    const dh=k===base?'reference':diff===0?'same time':(diff>0?'+':'−')+(Math.abs(diff)/60)+' h';
-    const shift=p.mi?-p.mi:0;
-    let cells='';
-    for(let j=-11;j<=12;j++){const q=parts(z,ts+j*36e5+shift*6e4);const lab=q.h===0?`<span class="lb">${MON[q.mo-1]}</span><small>${q.d}</small>`:`<span class="hr">${q.h%12||12}</span><small>${q.h<12?'am':'pm'}</small>`;cells+=`<div class="c ${cls(q.h)}${q.h===0?' mid':''}" data-j="${j}" data-s="${shift}" title="${esc(h12(q.h,q.mi))}">${lab}</div>`}
-    const pos=((11+(p.mi/60))/24*100).toFixed(3);
-    return `<div class="row${k===base?' base':''}" data-k="${esc(k)}">
-      <div class="h" title="Drag to reorder" aria-label="Drag to reorder">${grip}</div>
-      <div class="city"><input class="ed cn" list="zl" value="${esc(c[0])}" aria-label="City" title="Type to change city"><small>${esc(c[1])} · ${offStr(o/60000)}</small></div>
-      <div class="tm"><input class="ed tin" type="time" value="${pad(p.h)}:${pad(p.mi)}" aria-label="Time in ${esc(c[0])}"><input class="ed din" type="date" value="${p.y}-${pad(p.mo)}-${pad(p.d)}" aria-label="Date in ${esc(c[0])}"><small>${p.wd}${dd?` <em>${dd>0?'+1 day':'−1 day'}</em>`:''} · ${dh}</small></div>
-      <div class="rib">${cells}<div class="now" style="left:${pos}%"></div></div>
-      <button class="x" type="button" data-x="1" aria-label="Remove ${esc(c[0])}" ${list.length<2?'disabled':''}>×</button></div>`}).join('');
-  $('finding').textContent=`${h12(bp.h,bp.mi)} in ${find(base)[0]} · ${work} of ${list.length} ${list.length===1?'city is':'cities are'} in work hours`;
+  work=0;
+  $('me').innerHTML=rowHTML(ME,true,bp,bo);
+  $('rows').innerHTML=list.map(k=>rowHTML(k,false,bp,bo)).join('');
+  const n=list.length+1;
+  $('finding').textContent=`${h12(bp.h,bp.mi)} in ${find(base)[0]} · ${work} of ${n} ${n===1?'city is':'cities are'} in work hours`;
   save();
 }
-const rowsEl=$('rows');
-rowsEl.addEventListener('change',e=>{
+const rowsEl=$('rows'),box=$('blocks');
+box.addEventListener('change',e=>{
   const row=e.target.closest('.row');if(!row)return;const k=row.dataset.k,i=list.indexOf(k);
   if(e.target.classList.contains('cn')){
     const m=match(e.target.value);$('err').textContent='';
     if(!m){$('err').textContent='No match for “'+e.target.value+'”.';render();return}
-    const nk=key(m);if(nk!==k&&list.includes(nk)){$('err').textContent=m[0]+' is already on the list.';render();return}
+    const nk=key(m);if(nk===ME){$('err').textContent=m[0]+' is your own time, already at the top.';render();return}
+    if(nk!==k&&list.includes(nk)){$('err').textContent=m[0]+' is already on the list.';render();return}
     list[i]=nk;if(base===k)base=nk;render();return}
   if(e.target.classList.contains('tin')||e.target.classList.contains('din')){
     const t=row.querySelector('.tin').value.split(':').map(Number),d=row.querySelector('.din').value.split('-').map(Number);
     if(d.length===3&&t.length>=2&&!d.some(isNaN)&&!t.some(isNaN)){base=k;ts=fromLocal(find(k)[2],d[0],d[1],d[2],t[0],t[1]);render();}}
 });
-rowsEl.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('ed'))e.target.blur()});
-rowsEl.addEventListener('focusin',e=>{if(e.target.classList.contains('cn'))e.target.select()});
-rowsEl.addEventListener('click',e=>{
+box.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('ed'))e.target.blur()});
+box.addEventListener('focusin',e=>{if(e.target.classList.contains('cn'))e.target.select()});
+box.addEventListener('click',e=>{
   const row=e.target.closest('.row');if(!row)return;const k=row.dataset.k;
-  if(e.target.closest('[data-x]')){if(list.length<2)return;list=list.filter(x=>x!==k);if(base===k)base=list[0];render();return}
+  if(e.target.closest('[data-x]')){list=list.filter(x=>x!==k);if(base===k)base=ME;render();return}
   const c=e.target.closest('.c');if(c){ts=ts+(+c.dataset.j)*36e5+(+c.dataset.s)*6e4;render()}
 });
 const syncOrder=()=>{list=[...rowsEl.children].map(r=>r.dataset.k);save()};
@@ -171,13 +188,19 @@ else{
   rowsEl.addEventListener('dragend',()=>{if(dragEl){dragEl.classList.remove('ghost');dragEl.draggable=false;dragEl=null;syncOrder()}});
 }
 $('nowBtn').addEventListener('click',()=>{ts=Math.floor(Date.now()/6e4)*6e4;render()});
-$('zl').innerHTML=all.map(c=>`<option value="${esc(key(c))}"></option>`).join('');
+const fillList=()=>{$('zl').innerHTML=all.map(c=>`<option value="${esc(key(c))}"></option>`).join('');$('count').textContent=all.length.toLocaleString()+' places available.'};
+fillList();
 $('addF').addEventListener('submit',e=>{e.preventDefault();$('err').textContent='';const raw=$('addIn').value;if(!raw.trim())return;
-  const m=match(raw);if(!m){$('err').textContent='No match for “'+raw+'”. Try a major city or country name.';return}
-  const k=key(m);if(list.includes(k)){$('err').textContent=m[0]+' is already on the list.';return}
+  const m=match(raw);if(!m){$('err').textContent='No match for “'+raw+'”. Try a nearby larger city or the country name.';return}
+  const k=key(m);if(k===ME){$('err').textContent=m[0]+' is your own time, already at the top.';return}
+  if(list.includes(k)){$('err').textContent=m[0]+' is already on the list.';return}
   list.push(k);$('addIn').value='';render()});
-$('reset').addEventListener('click',()=>{list=DEF.slice();base=DEF[0];render()});
+$('reset').addEventListener('click',()=>{list=DEF.slice();base=ME;render()});
 ts=Math.floor(Date.now()/6e4)*6e4;render();
+try{fetch('https://cdn.jsdelivr.net/npm/city-timezones@1.2.1/data/cityMap.json').then(r=>r.ok?r.json():null).then(d=>{if(!Array.isArray(d))return;
+  const have=new Set(all.map(key));
+  d.filter(x=>x&&x.city&&x.country&&x.timezone).sort((a,b)=>(b.pop||0)-(a.pop||0)).forEach(x=>{const t=[String(x.city),String(x.country),String(x.timezone)];const k=key(t);if(!have.has(k)){try{parts(t[2],ts);have.add(k);all.push(t)}catch(e){}}});
+  fillList();}).catch(()=>{});}catch(e){}
 }
 </script>
 </body>
