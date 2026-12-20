@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Time Zone Converter</title>
+<meta name="claude:search" content="A world time converter. Each city is a block you can drag to reorder, rename to another city, or edit the time and date of; every other city updates to match. Each block shows a 24-hour day-and-night ribbon and how many places are inside working hours. Similar to a world clock or meeting planner.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday tool
+   IDEA an airport world-clock wall: each city a strip of its day, one shared moment cutting through
+   PICTURE stacked 24-hour day/night ribbons with a pink "now" line through all of them
+   COLOUR ice ground, ink, hot pink accent; night ink ground
+   TYPE Space Grotesk + Inter
+   LAYOUT modest title, then the draggable city blocks full width; phone puts ribbon under each block's header */
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e4f3f8);--soft:light-dark(#4a6773,#9dbcc7);--card:light-dark(#ffffff,#0c3141);--line:light-dark(#b9d9e4,#1d4a5c);--pink:#ff2e7e;--night:light-dark(#0c3a4c,#021820);--dusk:light-dark(#5d8ea1,#2a5b6e);--day:light-dark(#bfe6f2,#6fb2c8);--work:light-dark(#ffffff,#c9ecf6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:600 clamp(32px,5vw,48px)/1.05 "Space Grotesk",sans-serif;letter-spacing:-.02em;margin:0 0 6px}
+.sub{color:var(--soft);margin:0;font-size:16px}
+input,button{font:16px Inter,sans-serif;color:var(--ink)}
+input{height:44px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+button{height:44px;padding:0 16px;border-radius:9px;border:1px solid var(--line);background:var(--bg);cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.find{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 20px;align-items:center;margin:24px 0 12px}
+.find h2{font:500 22px/1.2 "Space Grotesk",sans-serif;margin:0;letter-spacing:-.01em}
+.fr{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.key{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--soft)}
+.key i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:5px;border:1px solid var(--line)}
+.rows{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:28px minmax(150px,230px) 150px minmax(0,1fr) 36px;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px 10px 6px}
+.row.base{border-color:var(--pink);box-shadow:inset 4px 0 0 var(--pink)}
+.row.ghost{opacity:.35}
+.row.drag{box-shadow:0 8px 24px rgba(6,34,46,.25)}
+.h{width:28px;height:44px;display:grid;place-items:center;cursor:grab;color:var(--soft);touch-action:none;border-radius:6px}
+.h:hover{background:var(--bg);color:var(--ink)}
+.h svg{width:12px;height:20px;fill:currentColor}
+.ed{width:100%;border-color:transparent;background:transparent;padding:0 6px;margin-left:-6px}
+.ed:hover{border-color:var(--line)}
+.ed:focus{background:var(--bg);border-color:var(--line)}
+.cn{font:600 17px/1.2 "Space Grotesk",sans-serif;height:30px}
+.city small{display:block;color:var(--soft);font-size:13px;margin-top:2px}
+.tin{font:500 24px/1 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums;height:36px}
+.din{font-size:13px;height:26px;color:var(--soft)}
+.tm small{display:block;font-size:13px;color:var(--soft);white-space:nowrap}
+.tm em{font-style:normal;color:var(--pink);font-weight:600}
+.rib{position:relative;display:grid;grid-template-columns:repeat(24,minmax(0,1fr));height:44px;border-radius:8px;overflow:hidden}
+.c{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;font-variant-numeric:tabular-nums;cursor:pointer;border-right:1px solid color-mix(in srgb,var(--bg) 40%,transparent);line-height:1.05}
+.c:hover{filter:brightness(1.08)}
+.c.n{background:var(--night);color:#cfe6ee}.c.d{background:var(--dusk);color:#fff}.c.y{background:var(--day);color:#06222e}.c.w{background:var(--work);color:#06222e}
+.c.mid{box-shadow:inset 2px 0 0 var(--pink)}
+.c small{font-size:10px;opacity:.85}
+.now{position:absolute;top:0;bottom:0;width:3px;background:var(--pink);pointer-events:none;transform:translateX(-1px)}
+.x{width:36px;height:36px;padding:0;border-radius:50%;font-size:18px;line-height:1;color:var(--soft)}
+.add{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+.add input{flex:1 1 240px}
+.note{font-size:13px;color:var(--soft);margin-top:14px}
+.err{color:var(--pink);font-size:13px;margin-top:6px;min-height:1em}
+@media(max-width:900px){.row{grid-template-columns:28px minmax(0,1fr) 140px 36px}.rib{grid-column:2/-1;grid-row:2}}
+@media(max-width:600px){.c span:not(.lb){font-size:11px}.c:nth-child(even) .hr{visibility:hidden}.tin{font-size:20px}.row{grid-template-columns:28px minmax(0,1fr) 124px 32px;gap:8px}.rib{grid-column:1/-1}}
+@media(prefers-reduced-motion:no-preference){.now{transition:left .2s}}
+</style>
+</head>
+<body>
+
+<div class="band"><div class="wrap">
+  <h1>Time zone converter</h1>
+  <p class="sub">Edit the time or city in any block and the rest follow. Drag the handle to reorder; click an hour on a ribbon to jump to it.</p>
+
+  <div class="find">
+    <h2 id="finding">–</h2>
+    <div class="fr">
+      <div class="key"><span><i style="background:var(--night)"></i>Night</span><span><i style="background:var(--dusk)"></i>Early / late</span><span><i style="background:var(--day)"></i>Day</span><span><i style="background:var(--work)"></i>Work 9–5</span></div>
+      <button type="button" id="nowBtn">Now</button>
+    </div>
+  </div>
+
+  <div class="rows" id="rows"></div>
+
+  <form class="add" id="addF">
+    <input id="addIn" list="zl" placeholder="Add a city or country, e.g. Tokyo, Brazil, Dubai" autocomplete="off" aria-label="Add city">
+    <datalist id="zl"></datalist>
+    <button class="pri" type="submit">Add city</button>
+    <button type="button" id="reset">Reset list</button>
+  </form>
+  <div class="err" id="err"></div>
+  <p class="note">Times follow each place’s daylight-saving rules for the chosen date. The block you last edited (pink edge) is the reference for hour differences.</p>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+<script>
+{
+const C=[["New York","United States","America/New_York"],["Los Angeles","United States","America/Los_Angeles"],["Chicago","United States","America/Chicago"],["Denver","United States","America/Denver"],["Phoenix","United States","America/Phoenix"],["Anchorage","United States","America/Anchorage"],["Honolulu","United States","Pacific/Honolulu"],["Toronto","Canada","America/Toronto"],["Vancouver","Canada","America/Vancouver"],["Halifax","Canada","America/Halifax"],["Mexico City","Mexico","America/Mexico_City"],["Bogotá","Colombia","America/Bogota"],["Lima","Peru","America/Lima"],["Santiago","Chile","America/Santiago"],["Buenos Aires","Argentina","America/Argentina/Buenos_Aires"],["São Paulo","Brazil","America/Sao_Paulo"],["Caracas","Venezuela","America/Caracas"],["London","United Kingdom","Europe/London"],["Dublin","Ireland","Europe/Dublin"],["Lisbon","Portugal","Europe/Lisbon"],["Paris","France","Europe/Paris"],["Berlin","Germany","Europe/Berlin"],["Madrid","Spain","Europe/Madrid"],["Rome","Italy","Europe/Rome"],["Amsterdam","Netherlands","Europe/Amsterdam"],["Zurich","Switzerland","Europe/Zurich"],["Stockholm","Sweden","Europe/Stockholm"],["Warsaw","Poland","Europe/Warsaw"],["Athens","Greece","Europe/Athens"],["Istanbul","Türkiye","Europe/Istanbul"],["Moscow","Russia","Europe/Moscow"],["Kyiv","Ukraine","Europe/Kyiv"],["Cairo","Egypt","Africa/Cairo"],["Lagos","Nigeria","Africa/Lagos"],["Nairobi","Kenya","Africa/Nairobi"],["Johannesburg","South Africa","Africa/Johannesburg"],["Casablanca","Morocco","Africa/Casablanca"],["Dubai","United Arab Emirates","Asia/Dubai"],["Riyadh","Saudi Arabia","Asia/Riyadh"],["Doha","Qatar","Asia/Qatar"],["Tehran","Iran","Asia/Tehran"],["Karachi","Pakistan","Asia/Karachi"],["Lahore","Pakistan","Asia/Karachi"],["Kabul","Afghanistan","Asia/Kabul"],["Delhi","India","Asia/Kolkata"],["Mumbai","India","Asia/Kolkata"],["Kathmandu","Nepal","Asia/Kathmandu"],["Dhaka","Bangladesh","Asia/Dhaka"],["Colombo","Sri Lanka","Asia/Colombo"],["Bangkok","Thailand","Asia/Bangkok"],["Jakarta","Indonesia","Asia/Jakarta"],["Singapore","Singapore","Asia/Singapore"],["Kuala Lumpur","Malaysia","Asia/Kuala_Lumpur"],["Manila","Philippines","Asia/Manila"],["Hong Kong","China","Asia/Hong_Kong"],["Beijing","China","Asia/Shanghai"],["Shanghai","China","Asia/Shanghai"],["Taipei","Taiwan","Asia/Taipei"],["Seoul","South Korea","Asia/Seoul"],["Tokyo","Japan","Asia/Tokyo"],["Perth","Australia","Australia/Perth"],["Adelaide","Australia","Australia/Adelaide"],["Sydney","Australia","Australia/Sydney"],["Melbourne","Australia","Australia/Melbourne"],["Brisbane","Australia","Australia/Brisbane"],["Auckland","New Zealand","Pacific/Auckland"],["UTC","Coordinated Universal Time","UTC"]];
+const key=c=>c[0]+", "+c[1];
+let all=C.slice();
+try{const seen=new Set(C.map(c=>c[2]));for(const z of Intl.supportedValuesOf('timeZone')){if(!seen.has(z)){const p=z.split('/');all.push([p[p.length-1].replace(/_/g,' '),p[0],z]);}}}catch(e){}
+const DEF=["New York, United States","London, United Kingdom","Dubai, United Arab Emirates","Karachi, Pakistan","Delhi, India","Tokyo, Japan","Sydney, Australia"];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const find=k=>all.find(c=>key(c)===k);
+const match=s=>{const v=s.trim().toLowerCase();if(!v)return null;return all.find(c=>key(c).toLowerCase()===v)||all.find(c=>c[0].toLowerCase()===v)||all.find(c=>c[1].toLowerCase()===v)||all.find(c=>key(c).toLowerCase().includes(v))||all.find(c=>c[2].toLowerCase().includes(v))};
+let list=DEF.slice(),base=DEF[0],ts=Date.now();
+try{const s=JSON.parse(localStorage.getItem('tzc')||'null');if(s&&Array.isArray(s.list)&&s.list.length){list=s.list.filter(find);if(find(s.base))base=s.base;}}catch(e){}
+if(!list.length)list=DEF.slice();if(!list.includes(base))base=list[0];
+const save=()=>{try{localStorage.setItem('tzc',JSON.stringify({list,base}))}catch(e){}};
+const fmtCache={};
+const parts=(z,t)=>{const f=fmtCache[z]||(fmtCache[z]=new Intl.DateTimeFormat('en-US',{timeZone:z,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',weekday:'short'}));const o={};for(const p of f.formatToParts(t))o[p.type]=p.value;return{y:+o.year,mo:+o.month,d:+o.day,h:+o.hour%24,mi:+o.minute,wd:o.weekday}};
+const off=(z,t)=>{const p=parts(z,t);return Date.UTC(p.y,p.mo-1,p.d,p.h,p.mi)-Math.floor(t/60000)*60000};
+const fromLocal=(z,y,mo,d,h,mi)=>{const g=Date.UTC(y,mo-1,d,h,mi);let t=g-off(z,g);t=g-off(z,t);return t};
+const h12=(h,mi)=>{const a=h<12?'am':'pm',hh=h%12||12;return hh+(mi?':'+String(mi).padStart(2,'0'):'')+' '+a};
+const offStr=m=>{const s=m<0?'−':'+',a=Math.abs(m);return 'UTC'+s+Math.floor(a/60)+(a%60?':'+String(a%60).padStart(2,'0'):'')};
+const pad=n=>String(n).padStart(2,'0');
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const cls=h=>h<6||h>=22?'n':h<9||h>=18?'d':h<17?'w':'y';
+const dayN=p=>Date.UTC(p.y,p.mo-1,p.d)/864e5;
+const grip='<svg viewBox="0 0 12 20"><circle cx="3" cy="4" r="1.6"/><circle cx="9" cy="4" r="1.6"/><circle cx="3" cy="10" r="1.6"/><circle cx="9" cy="10" r="1.6"/><circle cx="3" cy="16" r="1.6"/><circle cx="9" cy="16" r="1.6"/></svg>';
+
+function render(){
+  const bz=find(base)[2],bp=parts(bz,ts),bo=off(bz,ts);
+  let work=0;
+  $('rows').innerHTML=list.map(k=>{
+    const c=find(k),z=c[2],p=parts(z,ts),o=off(z,ts),dd=dayN(p)-dayN(bp),diff=(o-bo)/60000;
+    if(p.h>=9&&p.h<17)work++;
+    const dh=k===base?'reference':diff===0?'same time':(diff>0?'+':'−')+(Math.abs(diff)/60)+' h';
+    const shift=p.mi?-p.mi:0;
+    let cells='';
+    for(let j=-11;j<=12;j++){const q=parts(z,ts+j*36e5+shift*6e4);const lab=q.h===0?`<span class="lb">${MON[q.mo-1]}</span><small>${q.d}</small>`:`<span class="hr">${q.h%12||12}</span><small>${q.h<12?'am':'pm'}</small>`;cells+=`<div class="c ${cls(q.h)}${q.h===0?' mid':''}" data-j="${j}" data-s="${shift}" title="${esc(h12(q.h,q.mi))}">${lab}</div>`}
+    const pos=((11+(p.mi/60))/24*100).toFixed(3);
+    return `<div class="row${k===base?' base':''}" data-k="${esc(k)}">
+      <div class="h" title="Drag to reorder" aria-label="Drag to reorder">${grip}</div>
+      <div class="city"><input class="ed cn" list="zl" value="${esc(c[0])}" aria-label="City" title="Type to change city"><small>${esc(c[1])} · ${offStr(o/60000)}</small></div>
+      <div class="tm"><input class="ed tin" type="time" value="${pad(p.h)}:${pad(p.mi)}" aria-label="Time in ${esc(c[0])}"><input class="ed din" type="date" value="${p.y}-${pad(p.mo)}-${pad(p.d)}" aria-label="Date in ${esc(c[0])}"><small>${p.wd}${dd?` <em>${dd>0?'+1 day':'−1 day'}</em>`:''} · ${dh}</small></div>
+      <div class="rib">${cells}<div class="now" style="left:${pos}%"></div></div>
+      <button class="x" type="button" data-x="1" aria-label="Remove ${esc(c[0])}" ${list.length<2?'disabled':''}>×</button></div>`}).join('');
+  $('finding').textContent=`${h12(bp.h,bp.mi)} in ${find(base)[0]} · ${work} of ${list.length} ${list.length===1?'city is':'cities are'} in work hours`;
+  save();
+}
+const rowsEl=$('rows');
+rowsEl.addEventListener('change',e=>{
+  const row=e.target.closest('.row');if(!row)return;const k=row.dataset.k,i=list.indexOf(k);
+  if(e.target.classList.contains('cn')){
+    const m=match(e.target.value);$('err').textContent='';
+    if(!m){$('err').textContent='No match for “'+e.target.value+'”.';render();return}
+    const nk=key(m);if(nk!==k&&list.includes(nk)){$('err').textContent=m[0]+' is already on the list.';render();return}
+    list[i]=nk;if(base===k)base=nk;render();return}
+  if(e.target.classList.contains('tin')||e.target.classList.contains('din')){
+    const t=row.querySelector('.tin').value.split(':').map(Number),d=row.querySelector('.din').value.split('-').map(Number);
+    if(d.length===3&&t.length>=2&&!d.some(isNaN)&&!t.some(isNaN)){base=k;ts=fromLocal(find(k)[2],d[0],d[1],d[2],t[0],t[1]);render();}}
+});
+rowsEl.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('ed'))e.target.blur()});
+rowsEl.addEventListener('focusin',e=>{if(e.target.classList.contains('cn'))e.target.select()});
+rowsEl.addEventListener('click',e=>{
+  const row=e.target.closest('.row');if(!row)return;const k=row.dataset.k;
+  if(e.target.closest('[data-x]')){if(list.length<2)return;list=list.filter(x=>x!==k);if(base===k)base=list[0];render();return}
+  const c=e.target.closest('.c');if(c){ts=ts+(+c.dataset.j)*36e5+(+c.dataset.s)*6e4;render()}
+});
+const syncOrder=()=>{list=[...rowsEl.children].map(r=>r.dataset.k);save()};
+if(window.Sortable){Sortable.create(rowsEl,{handle:'.h',animation:160,ghostClass:'ghost',chosenClass:'drag',onEnd:syncOrder});}
+else{
+  let dragEl=null;
+  rowsEl.addEventListener('pointerdown',e=>{const h=e.target.closest('.h');if(h)h.parentElement.draggable=true});
+  rowsEl.addEventListener('dragstart',e=>{dragEl=e.target.closest('.row');dragEl.classList.add('ghost');e.dataTransfer.effectAllowed='move'});
+  rowsEl.addEventListener('dragover',e=>{e.preventDefault();const r=e.target.closest('.row');if(!r||r===dragEl)return;const b=r.getBoundingClientRect();rowsEl.insertBefore(dragEl,e.clientY<b.top+b.height/2?r:r.nextSibling)});
+  rowsEl.addEventListener('dragend',()=>{if(dragEl){dragEl.classList.remove('ghost');dragEl.draggable=false;dragEl=null;syncOrder()}});
+}
+$('nowBtn').addEventListener('click',()=>{ts=Math.floor(Date.now()/6e4)*6e4;render()});
+$('zl').innerHTML=all.map(c=>`<option value="${esc(key(c))}"></option>`).join('');
+$('addF').addEventListener('submit',e=>{e.preventDefault();$('err').textContent='';const raw=$('addIn').value;if(!raw.trim())return;
+  const m=match(raw);if(!m){$('err').textContent='No match for “'+raw+'”. Try a major city or country name.';return}
+  const k=key(m);if(list.includes(k)){$('err').textContent=m[0]+' is already on the list.';return}
+  list.push(k);$('addIn').value='';render()});
+$('reset').addEventListener('click',()=>{list=DEF.slice();base=DEF[0];render()});
+ts=Math.floor(Date.now()/6e4)*6e4;render();
+}
+</script>
+</body>
+</html>
